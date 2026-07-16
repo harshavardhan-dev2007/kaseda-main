@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import LoginForm from '@/components/auth/LoginForm';
 
 export default function LoginPage() {
@@ -11,7 +12,9 @@ export default function LoginPage() {
           Enter your credentials to access your account.
         </p>
       </div>
-      <LoginForm />
+      <Suspense fallback={<div className="h-64 flex items-center justify-center text-kaseda-silver text-sm">Loading...</div>}>
+        <LoginForm />
+      </Suspense>
     </div>
   );
 }

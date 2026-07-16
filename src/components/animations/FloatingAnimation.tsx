@@ -9,6 +9,7 @@ interface FloatingAnimationProps {
   yOffset?: number;
   rotation?: number;
   className?: string;
+  style?: React.CSSProperties;
 }
 
 export default function FloatingAnimation({
@@ -18,10 +19,12 @@ export default function FloatingAnimation({
   yOffset = 15,
   rotation = 2,
   className = '',
+  style,
 }: FloatingAnimationProps) {
   return (
     <motion.div
       className={className}
+      style={style}
       animate={{
         y: [0, -yOffset, 0],
         rotate: [0, rotation, -rotation, 0],

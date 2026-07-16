@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,21 +11,15 @@ import FloatingAnimation from '@/components/animations/FloatingAnimation';
 import { cn } from '@/lib/utils';
 import type { Category } from '@/types';
 
-// Mock data for development until Supabase is fully populated
-const MOCK_CATEGORIES: (Category & { mockImage: string })[] = [
-  { id: '1', name: 'Regular Tees', slug: 'regular-tees', description: 'Classic fit everyday essentials.', image_url: '', mockImage: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=1480&auto=format&fit=crop', display_order: 1, is_visible: true, created_at: '', updated_at: '' },
-  { id: '2', name: 'Boxy Fit', slug: 'boxy-fit', description: 'Structured, wider silhouette.', image_url: '', mockImage: 'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?q=80&w=1287&auto=format&fit=crop', display_order: 2, is_visible: true, created_at: '', updated_at: '' },
-  { id: '3', name: 'Oversized', slug: 'oversized', description: 'Relaxed, dropped shoulders.', image_url: '', mockImage: 'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?q=80&w=1315&auto=format&fit=crop', display_order: 3, is_visible: true, created_at: '', updated_at: '' },
-  { id: '4', name: 'Hoodies', slug: 'hoodies', description: 'Heavyweight premium fleece.', image_url: '', mockImage: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?q=80&w=1287&auto=format&fit=crop', display_order: 4, is_visible: true, created_at: '', updated_at: '' },
-  { id: '5', name: 'Sweatshirts', slug: 'sweatshirts', description: 'Minimalist crewnecks.', image_url: '', mockImage: 'https://images.unsplash.com/photo-1578587018452-892bace94f74?q=80&w=1287&auto=format&fit=crop', display_order: 5, is_visible: true, created_at: '', updated_at: '' },
-  { id: '6', name: 'Tracks & Shorts', slug: 'tracks-shorts', description: 'Engineered for comfort.', image_url: '', mockImage: 'https://images.unsplash.com/photo-1611312449408-fcece27cdbb7?q=80&w=1269&auto=format&fit=crop', display_order: 6, is_visible: true, created_at: '', updated_at: '' },
-];
-
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
 }
 
-export default function CategoryExplorer() {
+interface CategoryExplorerProps {
+  initialCategories: Category[];
+}
+
+export default function CategoryExplorer({ initialCategories }: CategoryExplorerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -35,9 +29,13 @@ export default function CategoryExplorer() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   useGSAP(() => {
-    if (!scrollTrackRef.current || !containerRef.current) return;
+    if (!scrollTrackRef.current || !containerRef.current || initialCategories.length === 0) return;
 
     const sections = gsap.utils.toArray('.category-item');
+    
+    // If only one section, no need to scroll
+    if (sections.length <= 1) return;
+
     const totalWidth = scrollTrackRef.current.scrollWidth - window.innerWidth;
 
     // Horizontal scroll timeline
@@ -70,9 +68,9 @@ export default function CategoryExplorer() {
     return () => {
       ScrollTrigger.getAll().forEach(t => t.kill());
     };
-  }, { scope: containerRef });
+  }, { scope: containerRef, dependencies: [initialCategories.length] });
 
-  const handleCategoryClick = (category: typeof MOCK_CATEGORIES[0], index: number) => {
+  const handleCategoryClick = (category: Category, index: number) => {
     // Only allow clicking the active (centered) category
     if (index !== activeIndex) return;
 
@@ -85,6 +83,14 @@ export default function CategoryExplorer() {
     }, 1200);
   };
 
+  if (initialCategories.length === 0) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-kaseda-black">
+        <p className="text-kaseda-silver tracking-widest uppercase font-light">Loading Collections...</p>
+      </div>
+    );
+  }
+
   return (
     <div ref={containerRef} className="h-screen w-full overflow-hidden bg-kaseda-black relative" id="collections">
       
@@ -96,13 +102,15 @@ export default function CategoryExplorer() {
         ref={scrollTrackRef} 
         className="flex h-full items-center pl-[50vw] pr-[50vw] w-fit relative z-10"
       >
-        {MOCK_CATEGORIES.map((category, index) => {
+        {initialCategories.map((category, index) => {
           const isActive = index === activeIndex;
           const isSelected = selectedCategory === category.slug;
           
           // Calculate distance from center (0 = center, 1 = next/prev, etc.)
           const distance = Math.abs(index - activeIndex);
           
+          const imageUrl = category.image_url || 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=1480&auto=format&fit=crop';
+
           return (
             <div 
               key={category.id}
@@ -130,7 +138,7 @@ export default function CategoryExplorer() {
               >
                 {/* Image Placeholder */}
                 <Image
-                  src={category.mockImage}
+                  src={imageUrl}
                   alt={category.name}
                   fill
                   className="object-cover opacity-80 mix-blend-luminosity hover:mix-blend-normal transition-all duration-700"

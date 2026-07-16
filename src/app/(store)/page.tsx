@@ -1,27 +1,52 @@
 import CategoryExplorer from '@/components/category-explorer/CategoryExplorer';
 import { ArrowDown } from 'lucide-react';
 import Link from 'next/link';
+import { getCategories, getHomepageSettings } from '@/lib/supabase/queries';
 
-export default function Home() {
+export default async function Home() {
+  const categories = await getCategories();
+  const settings = await getHomepageSettings();
+
+  const heroTitle = settings?.hero_title || 'From Kalam \nTo Kapada';
+  const heroSubtitle = settings?.hero_subtitle || 'Premium streetwear crafted with intention.';
+  const heroVideo = settings?.hero_video_url;
+
   return (
     <div className="bg-kaseda-black">
       {/* Landing Hero (Placeholder for Cinematic Video) */}
       <section className="relative w-full h-screen flex flex-col items-center justify-center overflow-hidden">
-        {/* Placeholder Background (will be replaced by video) */}
-        <div className="absolute inset-0 bg-kaseda-dark">
-          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/90" />
-          {/* Subtle grid pattern */}
-          <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
-        </div>
+        {heroVideo ? (
+          <video 
+            autoPlay 
+            muted 
+            loop 
+            playsInline 
+            className="absolute inset-0 w-full h-full object-cover z-0"
+          >
+            <source src={heroVideo} type="video/mp4" />
+          </video>
+        ) : (
+          <div className="absolute inset-0 bg-kaseda-dark">
+            {/* Subtle grid pattern */}
+            <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
+          </div>
+        )}
+        
+        {/* Gradient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/90 z-0 pointer-events-none" />
 
         {/* Content */}
-        <div className="relative z-10 text-center flex flex-col items-center">
-          <h1 className="text-kaseda-white mb-6 uppercase">
-            From Kalam <br className="md:hidden" />
-            <span className="text-transparent border-text block md:inline md:ml-4">To Kapada</span>
+        <div className="relative z-10 text-center flex flex-col items-center px-4">
+          <h1 className="text-kaseda-white mb-6 uppercase whitespace-pre-line leading-tight">
+            {heroTitle.split('\n').map((line: string, i: number, arr: string[]) => (
+              <span key={i} className={i === arr.length - 1 ? 'text-transparent border-text block md:inline md:ml-4' : ''}>
+                {line}
+                {i < arr.length - 1 && <br className="md:hidden" />}
+              </span>
+            ))}
           </h1>
           <p className="text-kaseda-silver/80 text-sm md:text-base tracking-[0.2em] uppercase font-light max-w-lg mb-12">
-            Premium streetwear crafted with intention.
+            {heroSubtitle}
           </p>
 
           <Link
@@ -38,7 +63,7 @@ export default function Home() {
       </section>
 
       {/* Category Explorer */}
-      <CategoryExplorer />
+      <CategoryExplorer initialCategories={categories} />
 
       <style jsx global>{`
         .border-text {
