@@ -1,0 +1,299 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap');
+
+/* ============================================
+   KASEDA — Design System
+   Premium Streetwear Digital Experience
+   ============================================ */
+
+@theme {
+  /* Colors — Luxury monochrome palette */
+  --color-kaseda-black: #0a0a0a;
+  --color-kaseda-dark: #111111;
+  --color-kaseda-charcoal: #1a1a1a;
+  --color-kaseda-graphite: #2a2a2a;
+  --color-kaseda-steel: #3a3a3a;
+  --color-kaseda-ash: #555555;
+  --color-kaseda-silver: #888888;
+  --color-kaseda-mist: #aaaaaa;
+  --color-kaseda-fog: #cccccc;
+  --color-kaseda-cloud: #e5e5e5;
+  --color-kaseda-snow: #f5f5f5;
+  --color-kaseda-white: #fafafa;
+  --color-kaseda-pure: #ffffff;
+
+  /* Accent — Subtle warm undertone */
+  --color-kaseda-accent: #c8a97e;
+  --color-kaseda-accent-light: #d4bc9a;
+  --color-kaseda-accent-dark: #a88b62;
+
+  /* Status */
+  --color-kaseda-success: #4ade80;
+  --color-kaseda-warning: #fbbf24;
+  --color-kaseda-error: #f87171;
+  --color-kaseda-info: #60a5fa;
+
+  /* Fonts */
+  --font-outfit: 'Outfit', sans-serif;
+  --font-inter: 'Inter', sans-serif;
+
+  /* Spacing scale */
+  --spacing-18: 4.5rem;
+  --spacing-88: 22rem;
+  --spacing-100: 25rem;
+  --spacing-120: 30rem;
+  --spacing-140: 35rem;
+  --spacing-160: 40rem;
+
+  /* Animation durations */
+  --ease-premium: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Z-index scale */
+  --z-base: 0;
+  --z-above: 10;
+  --z-nav: 100;
+  --z-overlay: 200;
+  --z-modal: 300;
+  --z-toast: 400;
+}
+
+/* ============================================
+   Global Base Styles
+   ============================================ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: auto; /* Lenis handles smooth scrolling */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-inter);
+  background-color: var(--color-kaseda-black);
+  color: var(--color-kaseda-white);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* ============================================
+   Typography
+   ============================================ */
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-outfit);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+h1 {
+  font-size: clamp(3rem, 8vw, 8rem);
+  font-weight: 200;
+  letter-spacing: -0.04em;
+}
+
+h2 {
+  font-size: clamp(2rem, 5vw, 5rem);
+  font-weight: 200;
+  letter-spacing: -0.03em;
+}
+
+h3 {
+  font-size: clamp(1.5rem, 3vw, 3rem);
+}
+
+p {
+  font-family: var(--font-inter);
+  line-height: 1.7;
+  color: var(--color-kaseda-silver);
+  font-weight: 300;
+}
+
+/* ============================================
+   Custom Scrollbar (minimal)
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-kaseda-steel);
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-kaseda-ash);
+}
+
+/* ============================================
+   Film Grain Overlay
+   ============================================ */
+
+.film-grain {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+/* ============================================
+   Glass Architecture
+   ============================================ */
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.glass-panel-strong {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(60px);
+  -webkit-backdrop-filter: blur(60px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-reflection {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-reflection::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    135deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0.02) 55%,
+    transparent 60%
+  );
+  pointer-events: none;
+  animation: reflection-sweep 8s ease-in-out infinite;
+}
+
+@keyframes reflection-sweep {
+  0%, 100% {
+    transform: translateX(-30%) translateY(-30%) rotate(0deg);
+  }
+  50% {
+    transform: translateX(30%) translateY(30%) rotate(0deg);
+  }
+}
+
+/* ============================================
+   Bloom / Glow Effects
+   ============================================ */
+
+.soft-bloom {
+  filter: blur(0px);
+  text-shadow: 0 0 80px rgba(255, 255, 255, 0.05);
+}
+
+.glow-subtle {
+  box-shadow:
+    0 0 60px rgba(255, 255, 255, 0.03),
+    0 0 120px rgba(255, 255, 255, 0.01);
+}
+
+/* ============================================
+   Product Floating Animation (CSS fallback)
+   ============================================ */
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-8px) rotate(0.5deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-12px) rotate(-0.5deg);
+  }
+}
+
+.product-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+/* ============================================
+   Background Atmosphere
+   ============================================ */
+
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  transition: background-color 1.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.atmosphere::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    transparent 0%,
+    rgba(0, 0, 0, 0.4) 100%
+  );
+}
+
+/* ============================================
+   Selection
+   ============================================ */
+
+::selection {
+  background-color: rgba(200, 169, 126, 0.3);
+  color: var(--color-kaseda-pure);
+}
+
+/* ============================================
+   Focus Styles (Accessibility)
+   ============================================ */
+
+:focus-visible {
+  outline: 1px solid var(--color-kaseda-accent);
+  outline-offset: 2px;
+}
+
+/* ============================================
+   Smooth transitions for page content
+   ============================================ */
+
+.page-enter {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.page-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.6s var(--ease-premium), transform 0.6s var(--ease-premium);
+}

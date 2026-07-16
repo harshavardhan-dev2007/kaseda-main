@@ -1,0 +1,482 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Image from 'next/image';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Check, ChevronRight } from 'lucide-react';
+import { useCartStore } from '@/store/cartStore';
+import { formatPrice } from '@/lib/utils';
+import Script from 'next/script';
+
+const checkoutSchema = z.object({
+  fullName: z.string().min(2, 'Name is required'),
+  phone: z.string().min(10, 'Valid phone number required'),
+  email: z.string().email('Valid email required'),
+  addressLine1: z.string().min(5, 'Address is required'),
+  addressLine2: z.string().optional(),
+  city: z.string().min(2, 'City is required'),
+  state: z.string().min(2, 'State is required'),
+  pincode: z.string().min(6, 'Valid pincode required'),
+  deliveryMethod: z.enum(['standard', 'express']),
+});
+
+type CheckoutFormData = z.infer<typeof checkoutSchema>;
+
+const STEPS = ['Shipping', 'Delivery', 'Payment'];
+
+export default function CheckoutForm() {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const { items, subtotal, clearCart } = useCartStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    trigger,
+    formState: { errors },
+  } = useForm<CheckoutFormData>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: {
+      deliveryMethod: 'standard',
+    },
+  });
+
+  const deliveryMethod = watch('deliveryMethod');
+  const cartSubtotal = subtotal();
+  const shippingCost = deliveryMethod === 'express' ? 500 : 0; // ₹500 for express, free for standard
+  const total = cartSubtotal + shippingCost;
+
+  const nextStep = async () => {
+    let fieldsToValidate: (keyof CheckoutFormData)[] = [];
+    
+    if (currentStep === 0) {
+      fieldsToValidate = ['fullName', 'email', 'phone', 'addressLine1', 'city', 'state', 'pincode'];
+    }
+    
+    const isStepValid = await trigger(fieldsToValidate);
+    
+    if (isStepValid) {
+      setCurrentStep((prev) => Math.min(prev + 1, STEPS.length - 1));
+    }
+  };
+
+  const prevStep = () => {
+    setCurrentStep((prev) => Math.max(prev - 1, 0));
+  };
+
+  const processPayment = async (data: CheckoutFormData) => {
+    if (items.length === 0) return;
+    
+    setIsProcessing(true);
+
+    try {
+      // 1. Create order on backend (which communicates with Razorpay)
+      const res = await fetch('/api/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: total }),
+      });
+      
+      const { orderId } = await res.json();
+
+      if (!orderId) {
+        throw new Error('Failed to create order');
+      }
+
+      // 2. Open Razorpay Checkout
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: total * 100, // Amount in paise
+        currency: 'INR',
+        name: 'KASEDA',
+        description: 'Premium Streetwear',
+        order_id: orderId,
+        handler: async function (response: any) {
+          // 3. Verify Payment
+          const verifyRes = await fetch('/api/verify-payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            }),
+          });
+          
+          const verifyData = await verifyRes.json();
+          
+          if (verifyData.success) {
+            clearCart();
+            alert('Payment Successful! Thank you for your order.');
+            // In real app, redirect to success page
+            window.location.href = '/';
+          } else {
+            alert('Payment verification failed.');
+          }
+        },
+        prefill: {
+          name: data.fullName,
+          email: data.email,
+          contact: data.phone,
+        },
+        theme: {
+          color: '#111111',
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      
+      rzp.on('payment.failed', function (response: any) {
+        alert(response.error.description);
+      });
+      
+      rzp.open();
+    } catch (error) {
+      console.error('Payment Error:', error);
+      alert('An error occurred during checkout. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (!mounted) return null;
+
+  if (items.length === 0) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-kaseda-silver mb-6">Your cart is empty.</p>
+        <a href="/" className="text-kaseda-accent uppercase tracking-widest border-b border-kaseda-accent pb-1">
+          Return to Shop
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" />
+      
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-24">
+        
+        {/* Left: Checkout Flow */}
+        <div className="lg:col-span-7">
+          
+          {/* Step Indicator */}
+          <div className="flex items-center gap-4 mb-12 overflow-x-auto pb-4">
+            {STEPS.map((step, index) => (
+              <div key={step} className="flex items-center gap-4 shrink-0">
+                <div className={`flex items-center gap-2 text-sm tracking-widest uppercase transition-colors ${
+                  index === currentStep 
+                    ? 'text-kaseda-white font-medium' 
+                    : index < currentStep 
+                      ? 'text-kaseda-accent' 
+                      : 'text-kaseda-silver/50'
+                }`}>
+                  {index < currentStep ? (
+                    <Check size={16} />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] opacity-60">
+                      {index + 1}
+                    </span>
+                  )}
+                  {step}
+                </div>
+                {index < STEPS.length - 1 && (
+                  <ChevronRight size={14} className="text-white/20" />
+                )}
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleSubmit(processPayment)} className="space-y-8">
+            
+            {/* Step 1: Shipping Address */}
+            <AnimatePresence mode="wait">
+              {currentStep === 0 && (
+                <motion.div
+                  key="step0"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-6"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <input
+                        {...register('fullName')}
+                        placeholder="Full Name"
+                        className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                      />
+                      {errors.fullName && <p className="text-kaseda-error text-xs mt-2">{errors.fullName.message}</p>}
+                    </div>
+                    <div>
+                      <input
+                        {...register('email')}
+                        type="email"
+                        placeholder="Email Address"
+                        className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                      />
+                      {errors.email && <p className="text-kaseda-error text-xs mt-2">{errors.email.message}</p>}
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      {...register('addressLine1')}
+                      placeholder="Address Line 1"
+                      className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                    />
+                    {errors.addressLine1 && <p className="text-kaseda-error text-xs mt-2">{errors.addressLine1.message}</p>}
+                  </div>
+
+                  <div>
+                    <input
+                      {...register('addressLine2')}
+                      placeholder="Apartment, suite, etc. (optional)"
+                      className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="md:col-span-1">
+                      <input
+                        {...register('city')}
+                        placeholder="City"
+                        className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                      />
+                      {errors.city && <p className="text-kaseda-error text-xs mt-2">{errors.city.message}</p>}
+                    </div>
+                    <div className="md:col-span-1">
+                      <input
+                        {...register('state')}
+                        placeholder="State"
+                        className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                      />
+                      {errors.state && <p className="text-kaseda-error text-xs mt-2">{errors.state.message}</p>}
+                    </div>
+                    <div className="md:col-span-1">
+                      <input
+                        {...register('pincode')}
+                        placeholder="Pincode"
+                        className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                      />
+                      {errors.pincode && <p className="text-kaseda-error text-xs mt-2">{errors.pincode.message}</p>}
+                    </div>
+                  </div>
+
+                  <div>
+                    <input
+                      {...register('phone')}
+                      placeholder="Phone Number (for delivery updates)"
+                      className="w-full bg-transparent border-b border-white/20 pb-3 text-kaseda-white placeholder:text-kaseda-silver focus:outline-none focus:border-kaseda-accent transition-colors"
+                    />
+                    {errors.phone && <p className="text-kaseda-error text-xs mt-2">{errors.phone.message}</p>}
+                  </div>
+
+                  <div className="pt-8 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={nextStep}
+                      className="bg-kaseda-white text-kaseda-black px-8 py-4 font-medium tracking-widest uppercase text-sm hover:bg-kaseda-accent hover:text-white transition-colors"
+                    >
+                      Continue to Delivery
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Step 2: Delivery Method */}
+              {currentStep === 1 && (
+                <motion.div
+                  key="step1"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-6"
+                >
+                  <div className="space-y-4">
+                    <label className={`block relative p-6 border rounded-sm cursor-pointer transition-colors ${deliveryMethod === 'standard' ? 'border-kaseda-accent bg-kaseda-accent/5' : 'border-white/10 hover:border-white/30'}`}>
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-4">
+                          <input
+                            type="radio"
+                            {...register('deliveryMethod')}
+                            value="standard"
+                            className="w-4 h-4 text-kaseda-accent bg-transparent border-white/20 focus:ring-kaseda-accent focus:ring-offset-kaseda-black"
+                          />
+                          <div>
+                            <p className="text-kaseda-white font-medium tracking-wide">Standard Delivery</p>
+                            <p className="text-kaseda-silver text-sm mt-1">4-7 business days</p>
+                          </div>
+                        </div>
+                        <span className="text-kaseda-white tracking-widest uppercase text-sm">Free</span>
+                      </div>
+                    </label>
+
+                    <label className={`block relative p-6 border rounded-sm cursor-pointer transition-colors ${deliveryMethod === 'express' ? 'border-kaseda-accent bg-kaseda-accent/5' : 'border-white/10 hover:border-white/30'}`}>
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-4">
+                          <input
+                            type="radio"
+                            {...register('deliveryMethod')}
+                            value="express"
+                            className="w-4 h-4 text-kaseda-accent bg-transparent border-white/20 focus:ring-kaseda-accent focus:ring-offset-kaseda-black"
+                          />
+                          <div>
+                            <p className="text-kaseda-white font-medium tracking-wide">Express Delivery</p>
+                            <p className="text-kaseda-silver text-sm mt-1">1-2 business days</p>
+                          </div>
+                        </div>
+                        <span className="text-kaseda-white tracking-widest uppercase text-sm">{formatPrice(500)}</span>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div className="pt-8 flex justify-between items-center">
+                    <button
+                      type="button"
+                      onClick={prevStep}
+                      className="text-kaseda-silver hover:text-kaseda-white tracking-widest uppercase text-sm transition-colors"
+                    >
+                      Back to Shipping
+                    </button>
+                    <button
+                      type="button"
+                      onClick={nextStep}
+                      className="bg-kaseda-white text-kaseda-black px-8 py-4 font-medium tracking-widest uppercase text-sm hover:bg-kaseda-accent hover:text-white transition-colors"
+                    >
+                      Continue to Payment
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Step 3: Payment Confirmation */}
+              {currentStep === 2 && (
+                <motion.div
+                  key="step2"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-8"
+                >
+                  <div className="glass-panel p-6 border border-white/10 space-y-4">
+                    <div className="flex justify-between border-b border-white/10 pb-4">
+                      <span className="text-kaseda-silver text-sm">Contact</span>
+                      <span className="text-kaseda-white text-sm">{watch('email')}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/10 pb-4">
+                      <span className="text-kaseda-silver text-sm">Ship to</span>
+                      <span className="text-kaseda-white text-sm text-right max-w-[250px]">
+                        {watch('addressLine1')}, {watch('city')}, {watch('state')} {watch('pincode')}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-kaseda-silver text-sm">Method</span>
+                      <span className="text-kaseda-white text-sm">
+                        {deliveryMethod === 'express' ? 'Express Delivery' : 'Standard Delivery'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white/5 p-6 border border-white/10 flex items-center justify-center gap-4 rounded-sm">
+                    {/* Simulated secure payment icon */}
+                    <div className="w-8 h-8 rounded-full border border-kaseda-success text-kaseda-success flex items-center justify-center">
+                      <Check size={16} />
+                    </div>
+                    <div>
+                      <p className="text-kaseda-white text-sm tracking-wide">Secure Payment by Razorpay</p>
+                      <p className="text-kaseda-silver text-xs mt-1">UPI, Cards, NetBanking supported</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-8 flex justify-between items-center">
+                    <button
+                      type="button"
+                      onClick={prevStep}
+                      className="text-kaseda-silver hover:text-kaseda-white tracking-widest uppercase text-sm transition-colors"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isProcessing}
+                      className="bg-kaseda-accent text-white px-8 py-4 font-medium tracking-widest uppercase text-sm hover:bg-kaseda-accent-dark transition-colors flex items-center gap-3 disabled:opacity-50"
+                    >
+                      {isProcessing ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          Processing...
+                        </>
+                      ) : (
+                        `Pay ${formatPrice(total)}`
+                      )}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+          </form>
+        </div>
+
+        {/* Right: Order Summary */}
+        <div className="lg:col-span-5 relative">
+          <div className="sticky top-32 glass-panel p-8 border border-white/10">
+            <h2 className="font-[var(--font-outfit)] text-xl font-light tracking-[0.1em] uppercase text-kaseda-white mb-8 border-b border-white/10 pb-4">
+              Order Summary
+            </h2>
+            
+            <div className="space-y-6 mb-8 max-h-[400px] overflow-y-auto pr-2">
+              {items.map((item) => (
+                <div key={`${item.product.id}-${item.color.id}-${item.size}`} className="flex gap-4">
+                  <div className="relative w-16 h-20 bg-white/5 flex-shrink-0 border border-white/10">
+                     {item.image_url && (
+                        <Image src={item.image_url} alt={item.product.name} fill className="object-cover" />
+                     )}
+                     <span className="absolute -top-2 -right-2 w-5 h-5 bg-kaseda-white text-kaseda-black text-[10px] rounded-full flex items-center justify-center font-medium">
+                        {item.quantity}
+                     </span>
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-kaseda-white text-sm truncate pr-2">{item.product.name}</p>
+                    <p className="text-kaseda-silver text-xs mt-1">{item.color.name} / {item.size}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-kaseda-white text-sm">{formatPrice(item.product.price * item.quantity)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-4 border-t border-white/10 pt-6">
+              <div className="flex justify-between text-sm text-kaseda-silver">
+                <span>Subtotal</span>
+                <span className="text-kaseda-white">{formatPrice(cartSubtotal)}</span>
+              </div>
+              <div className="flex justify-between text-sm text-kaseda-silver">
+                <span>Shipping</span>
+                <span className="text-kaseda-white">{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
+              </div>
+              <div className="flex justify-between items-end pt-4 border-t border-white/10">
+                <span className="text-kaseda-white uppercase tracking-widest text-sm">Total</span>
+                <span className="font-[var(--font-outfit)] text-2xl text-kaseda-accent">{formatPrice(total)}</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </>
+  );
+}
