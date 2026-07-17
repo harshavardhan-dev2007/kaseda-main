@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Cashfree, CFEnvironment } from 'cashfree-pg';
-import { createClient } from '@/lib/supabase/server'; // Ensure this uses a service role or handles RLS correctly
+import { createClient } from '@/lib/supabase/server';
 
 const CF = Cashfree as any;
 
@@ -21,46 +21,88 @@ export async function POST(request: Request) {
     }
 
     try {
-      // Verify webhook signature using the raw body
       CF.PGVerifyWebhookSignature(signature, rawBody, timestamp);
     } catch (err: any) {
       console.error('Webhook signature verification failed:', err.message);
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
-    // Parse the payload now that it's verified
     const payload = JSON.parse(rawBody);
     const eventType = payload.type;
+    const orderData = payload.data.order;
+    const orderId = orderData.order_id; // This is the Supabase order.id
+
+    const supabase = await createClient();
+
+    // Idempotency check: Get current order state
+    const { data: currentOrder, error: fetchError } = await supabase
+      .from('orders')
+      .select('status')
+      .eq('id', orderId)
+      .single();
+
+    if (fetchError || !currentOrder) {
+      console.error('Webhook: Order not found in DB', orderId);
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+
+    if (currentOrder.status === 'confirmed' || currentOrder.status === 'packed' || currentOrder.status === 'shipped') {
+      // Idempotent success - already processed
+      console.log('Webhook: Order already confirmed, skipping.', orderId);
+      return NextResponse.json({ status: 'OK' });
+    }
 
     if (eventType === 'PAYMENT_SUCCESS_WEBHOOK') {
       const paymentData = payload.data.payment;
-      const orderData = payload.data.order;
       
-      const supabase = await createClient();
-      
-      const { error } = await supabase
+      // 1. Update Order Status & Metadata
+      const { error: updateError } = await supabase
         .from('orders')
         .update({
           status: 'confirmed',
           cashfree_payment_id: String(paymentData.cf_payment_id),
+          payment_method: paymentData.payment_group || 'cashfree',
+          paid_timestamp: paymentData.payment_time || new Date().toISOString(),
         })
-        .eq('cashfree_order_id', orderData.order_id);
+        .eq('id', orderId);
 
-      if (error) {
-        console.error('Webhook DB Update Error:', error);
+      if (updateError) {
+        console.error('Webhook DB Update Error:', updateError);
         return NextResponse.json({ error: 'Failed to update order' }, { status: 500 });
       }
+
+      // 2. Reduce Inventory
+      const { data: orderItems } = await supabase
+        .from('order_items')
+        .select('*')
+        .eq('order_id', orderId);
+
+      if (orderItems && orderItems.length > 0) {
+        for (const item of orderItems) {
+          // Fetch current inventory for the specific size/product
+          const { data: invData } = await supabase
+            .from('product_inventory')
+            .select('id, quantity')
+            .eq('product_id', item.product_id)
+            .eq('size', item.size)
+            .limit(1)
+            .single();
+
+          if (invData) {
+            const newQuantity = Math.max(0, invData.quantity - item.quantity);
+            await supabase
+              .from('product_inventory')
+              .update({ quantity: newQuantity })
+              .eq('id', invData.id);
+          }
+        }
+      }
+
     } else if (eventType === 'PAYMENT_FAILED_WEBHOOK') {
-      // Handle failure (e.g. mark as failed or allow retry)
-      const orderData = payload.data.order;
-      const supabase = await createClient();
-      
       await supabase
         .from('orders')
-        .update({
-          status: 'cancelled',
-        })
-        .eq('cashfree_order_id', orderData.order_id);
+        .update({ status: 'cancelled' })
+        .eq('id', orderId);
     }
 
     return NextResponse.json({ status: 'OK' });

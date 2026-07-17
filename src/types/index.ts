@@ -115,6 +115,7 @@ export interface Order {
   cashfree_order_id: string | null;
   cashfree_session_id: string | null;
   cashfree_payment_id: string | null;
+  paid_timestamp: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;

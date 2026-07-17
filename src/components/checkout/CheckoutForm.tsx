@@ -30,28 +30,23 @@ const STEPS = ['Shipping', 'Delivery', 'Payment'];
 export default function CheckoutForm() {
   const [currentStep, setCurrentStep] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const { items, subtotal, clearCart } = useCartStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     
-    // Handle Cashfree redirects
+    // Handle Cashfree redirects (error only, success redirects to /checkout/success)
     const params = new URLSearchParams(window.location.search);
-    const status = params.get('status');
     const errorMsg = params.get('error');
     
-    if (status === 'success') {
-      clearCart();
-      alert('Payment Successful! Thank you for your order.');
-      // In a real app, you'd redirect to a dedicated success page
-      window.location.href = '/';
-    } else if (status === 'failed') {
-      alert('Payment failed. Please try again.');
+    if (errorMsg === 'payment_failed') {
+      setPaymentError('Your payment failed or was cancelled. Please try again.');
     } else if (errorMsg) {
-      alert('An error occurred during verification: ' + errorMsg);
+      setPaymentError(`An error occurred: ${errorMsg}`);
     }
-  }, [clearCart]);
+  }, []);
 
   const {
     register,
@@ -92,18 +87,32 @@ export default function CheckoutForm() {
   const processPayment = async (data: CheckoutFormData) => {
     if (items.length === 0) return;
     
+    setPaymentError(null);
     setIsProcessing(true);
 
     try {
-      // 1. Create order on backend (which communicates with Cashfree)
       const res = await fetch('/api/cashfree/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          amount: total,
-          customerName: data.fullName,
-          customerPhone: data.phone,
-          customerEmail: data.email
+          items,
+          totals: {
+            subtotal: cartSubtotal,
+            shipping: shippingCost,
+            total
+          },
+          customerDetails: {
+            fullName: data.fullName,
+            phone: data.phone,
+            email: data.email
+          },
+          shippingAddress: {
+            addressLine1: data.addressLine1,
+            addressLine2: data.addressLine2,
+            city: data.city,
+            state: data.state,
+            pincode: data.pincode
+          }
         }),
       });
       
@@ -128,7 +137,7 @@ export default function CheckoutForm() {
 
     } catch (error) {
       console.error('Payment Error:', error);
-      alert('An error occurred during checkout. Please try again.');
+      setPaymentError('An error occurred while connecting to the payment gateway. Please try again.');
       setIsProcessing(false);
     }
   };
@@ -381,6 +390,17 @@ export default function CheckoutForm() {
                       <p className="text-kaseda-silver text-xs mt-1">UPI, Cards, NetBanking supported</p>
                     </div>
                   </div>
+
+                  {paymentError && (
+                    <motion.div 
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="bg-kaseda-error/10 border border-kaseda-error/20 p-4 rounded-sm flex items-start gap-3"
+                    >
+                      <span className="text-kaseda-error mt-0.5">⚠️</span>
+                      <p className="text-kaseda-error text-sm">{paymentError}</p>
+                    </motion.div>
+                  )}
 
                   <div className="pt-8 flex justify-between items-center">
                     <button
