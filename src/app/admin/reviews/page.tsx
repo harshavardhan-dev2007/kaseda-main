@@ -1,16 +1,15 @@
 import { createClient } from '@/lib/supabase/server';
 import { Star, CheckCircle, XCircle } from 'lucide-react';
+import { approveReview, deleteReview } from '@/app/actions/admin';
 
 export default async function ReviewsPage() {
   const supabase = await createClient();
   
-  // Note: We'd need a server action to approve/reject, mocked the UI for now.
   const { data: reviews } = await supabase
     .from('product_reviews')
     .select(`
       *,
-      product:products(name),
-      user:users(full_name)
+      product:products(name)
     `)
     .order('created_at', { ascending: false });
 
@@ -29,7 +28,7 @@ export default async function ReviewsPage() {
             <div>
               <div className="flex justify-between items-start mb-4">
                 <div>
-                  <h3 className="text-sm font-medium text-kaseda-white">{review.user?.full_name || 'Anonymous'}</h3>
+                  <h3 className="text-sm font-medium text-kaseda-white">{review.title || 'Review'}</h3>
                   <p className="text-xs text-kaseda-silver mt-1">{review.product?.name}</p>
                 </div>
                 <div className="flex gap-1 text-kaseda-accent">
@@ -39,22 +38,34 @@ export default async function ReviewsPage() {
                 </div>
               </div>
               
-              <p className="text-sm text-kaseda-silver/80 italic mb-6">"{review.comment}"</p>
+              {review.body && (
+                <p className="text-sm text-kaseda-silver/80 italic mb-6">&quot;{review.body}&quot;</p>
+              )}
             </div>
             
             <div className="flex items-center justify-between border-t border-white/5 pt-4">
-              <span className={`text-[10px] uppercase tracking-widest ${review.is_approved ? 'text-kaseda-success' : 'text-orange-500'}`}>
-                {review.is_approved ? 'Approved' : 'Pending'}
+              <span className={`text-[10px] uppercase tracking-widest ${review.is_verified ? 'text-kaseda-success' : 'text-orange-500'}`}>
+                {review.is_verified ? 'Verified' : 'Pending'}
               </span>
               <div className="flex gap-2">
-                {!review.is_approved && (
-                  <button className="p-2 text-kaseda-success hover:bg-kaseda-success/10 rounded-sm transition-colors">
-                    <CheckCircle size={18} />
-                  </button>
+                {!review.is_verified && (
+                  <form action={async () => {
+                    'use server';
+                    await approveReview(review.id);
+                  }}>
+                    <button type="submit" className="p-2 text-kaseda-success hover:bg-kaseda-success/10 rounded-sm transition-colors">
+                      <CheckCircle size={18} />
+                    </button>
+                  </form>
                 )}
-                <button className="p-2 text-kaseda-error hover:bg-kaseda-error/10 rounded-sm transition-colors">
-                  <XCircle size={18} />
-                </button>
+                <form action={async () => {
+                  'use server';
+                  await deleteReview(review.id);
+                }}>
+                  <button type="submit" className="p-2 text-kaseda-error hover:bg-kaseda-error/10 rounded-sm transition-colors">
+                    <XCircle size={18} />
+                  </button>
+                </form>
               </div>
             </div>
           </div>

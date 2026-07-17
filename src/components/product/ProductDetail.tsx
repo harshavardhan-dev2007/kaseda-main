@@ -13,7 +13,8 @@ interface ProductDetailProps {
 }
 
 export default function ProductDetail({ product }: ProductDetailProps) {
-  const [selectedColor, setSelectedColor] = useState<ProductColor>(product.colors![0]);
+  const defaultColor: ProductColor = product.colors?.[0] ?? { id: '', product_id: product.id, name: 'Default', hex_code: '#111111', display_order: 0 };
+  const [selectedColor, setSelectedColor] = useState<ProductColor>(defaultColor);
   const [selectedSize, setSelectedSize] = useState<'S' | 'M' | 'L' | 'XL'>('M');
   const [isAdding, setIsAdding] = useState(false);
   const [isAdded, setIsAdded] = useState(false);

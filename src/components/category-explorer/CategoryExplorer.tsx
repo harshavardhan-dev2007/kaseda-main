@@ -23,7 +23,7 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
     if (!scrollTrackRef.current || !containerRef.current || initialCategories.length === 0) return;
 
     const sections = gsap.utils.toArray('.category-item');
-    
+
     // If only one section, no need to scroll
     if (sections.length <= 1) return;
 
@@ -54,7 +54,7 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
             sections.length - 1
           );
           if (index !== activeIndex) {
-             setActiveIndex(index);
+            setActiveIndex(index);
           }
         }
       }
@@ -93,26 +93,26 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
 
   return (
     <div ref={containerRef} className="h-screen w-full overflow-hidden bg-kaseda-black relative" id="collections">
-      
+
       {/* Background Atmosphere */}
       <div className="absolute inset-0 z-0 bg-gradient-to-b from-transparent to-kaseda-dark opacity-50" />
-      
+
       {/* Scroll Track */}
-      <div 
-        ref={scrollTrackRef} 
+      <div
+        ref={scrollTrackRef}
         className="flex h-full items-center pl-[50vw] pr-[50vw] w-fit relative z-10"
       >
         {initialCategories.map((category, index) => {
           const isActive = index === activeIndex;
           const isSelected = selectedCategory === category.slug;
-          
+
           // Calculate distance from center (0 = center, 1 = next/prev, etc.)
           const distance = Math.abs(index - activeIndex);
-          
+
           const imageUrl = category.image_url || 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=1480&auto=format&fit=crop';
 
           return (
-            <div 
+            <div
               key={category.id}
               className={cn(
                 "category-item relative shrink-0 flex flex-col items-center justify-center w-[300px] md:w-[450px] mx-[2vw] transition-all duration-700 ease-premium",
@@ -130,8 +130,8 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
               }}
               onClick={() => handleCategoryClick(category, index)}
             >
-              <FloatingAnimation 
-                duration={isActive ? 6 : 0} 
+              <FloatingAnimation
+                duration={isActive ? 6 : 0}
                 yOffset={isActive ? 15 : 0}
                 rotation={isActive ? 2 : 0}
                 className="relative w-full aspect-[3/4] rounded-sm overflow-hidden glass-panel-strong shadow-2xl"
@@ -143,15 +143,15 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
                   fill
                   className="object-cover opacity-80 mix-blend-luminosity hover:mix-blend-normal transition-all duration-700"
                 />
-                
+
                 {/* Overlay Gradient */}
                 <div className="absolute inset-0 bg-gradient-to-t from-kaseda-black via-transparent to-transparent opacity-80" />
               </FloatingAnimation>
 
               {/* Text */}
-              <motion.div 
+              <motion.div
                 className="absolute bottom-[-60px] text-center w-full"
-                animate={{ 
+                animate={{
                   opacity: isActive && !isSelected ? 1 : 0,
                   y: isActive && !isSelected ? 0 : 20
                 }}
@@ -180,16 +180,9 @@ export default function CategoryExplorer({ initialCategories }: CategoryExplorer
           />
         )}
       </AnimatePresence>
-      
+
       {/* Perspective wrapper for Cover Flow effect */}
-      <style jsx global>{`
-        #collections {
-          perspective: 1000px;
-        }
-        .category-item {
-          transform-style: preserve-3d;
-        }
-      `}</style>
+
     </div>
   );
 }

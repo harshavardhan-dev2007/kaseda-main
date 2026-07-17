@@ -23,7 +23,7 @@ export interface Drop {
   description: string | null;
   banner_url: string | null;
   launch_date: string | null;
-  status: 'upcoming' | 'live' | 'archived';
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -65,7 +65,7 @@ export interface ProductImage {
   color_id: string | null;
   url: string;
   alt_text: string | null;
-  type: 'main' | 'front' | 'back' | 'detail' | 'texture' | 'label' | 'model';
+  type: 'main' | 'front' | 'back' | 'detail' | 'texture' | 'label' | 'model' | 'gallery';
   display_order: number;
 }
 
@@ -74,8 +74,8 @@ export interface ProductInventory {
   product_id: string;
   color_id: string | null;
   size: 'S' | 'M' | 'L' | 'XL';
-  stock: number;
-  low_stock_threshold: number;
+  sku: string | null;
+  quantity: number;
 }
 
 export interface Customer {

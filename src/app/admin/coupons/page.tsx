@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { Plus, Trash2 } from 'lucide-react';
+import { createCoupon, deleteCoupon } from '@/app/actions/admin';
 
 export default async function CouponsPage() {
   const supabase = await createClient();
@@ -40,9 +41,14 @@ export default async function CouponsPage() {
                     </span>
                   </td>
                   <td className="p-4 text-right">
-                    <button className="text-kaseda-error hover:text-red-400 transition-colors p-2">
-                      <Trash2 size={16} />
-                    </button>
+                    <form action={async () => {
+                      'use server';
+                      await deleteCoupon(coupon.id);
+                    }}>
+                      <button type="submit" className="text-kaseda-error hover:text-red-400 transition-colors p-2">
+                        <Trash2 size={16} />
+                      </button>
+                    </form>
                   </td>
                 </tr>
               ))}
@@ -60,26 +66,29 @@ export default async function CouponsPage() {
             <h3 className="font-medium tracking-wide uppercase text-sm text-kaseda-white mb-6 flex items-center gap-2">
               <Plus size={16} /> Create Coupon
             </h3>
-            {/* UI Placeholder for form */}
-            <form className="space-y-4">
+            <form action={createCoupon} className="space-y-4">
               <div>
                 <label className="block text-[11px] font-medium tracking-[0.2em] uppercase text-kaseda-mist mb-2">Code</label>
-                <input required type="text" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors uppercase font-mono tracking-widest" placeholder="WELCOME10" />
+                <input required name="code" type="text" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors uppercase font-mono tracking-widest" placeholder="WELCOME10" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-medium tracking-[0.2em] uppercase text-kaseda-mist mb-2">Type</label>
-                  <select className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors">
+                  <select name="discount_type" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors">
                     <option value="percentage">Percentage</option>
                     <option value="fixed">Fixed Amount</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium tracking-[0.2em] uppercase text-kaseda-mist mb-2">Value</label>
-                  <input required type="number" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors" placeholder="10" />
+                  <input required name="discount_value" type="number" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors" placeholder="10" />
                 </div>
               </div>
-              <button type="button" className="w-full bg-kaseda-white text-kaseda-black py-3 mt-4 text-xs font-medium tracking-widest uppercase hover:bg-kaseda-accent hover:text-white transition-colors rounded-sm">
+              <div className="flex items-center gap-2 pt-2">
+                <input name="is_active" type="checkbox" defaultChecked className="w-4 h-4 text-kaseda-accent bg-transparent border-white/20 focus:ring-kaseda-accent" />
+                <span className="text-sm text-kaseda-white">Active</span>
+              </div>
+              <button type="submit" className="w-full bg-kaseda-white text-kaseda-black py-3 mt-4 text-xs font-medium tracking-widest uppercase hover:bg-kaseda-accent hover:text-white transition-colors rounded-sm">
                 Create Coupon
               </button>
             </form>

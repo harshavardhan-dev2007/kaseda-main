@@ -1,22 +1,47 @@
-import { ArrowUpRight, Package, ShoppingCart, Users, DollarSign } from 'lucide-react';
+import { Package, ShoppingCart, Users, DollarSign, AlertTriangle } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function AdminDashboard() {
   const supabase = await createClient();
 
-  // Fetch real aggregates
-  const [{ count: activeProducts }, { count: totalOrders }, { count: totalCustomers }] = await Promise.all([
-    supabase.from('products').select('*', { count: 'exact', head: true }).eq('is_active', true),
-    supabase.from('orders').select('*', { count: 'exact', head: true }),
-    supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'customer'),
-  ]);
+  // Fetch real aggregates — use defensive queries that don't crash on missing tables
+  let activeProducts = 0;
+  let totalOrders = 0;
+  let totalRevenue = 0;
+  let lowStockCount = 0;
 
-  // We don't have a real orders table with totals yet since it relies on Razorpay webhook insertion,
-  // but we can query it if it exists. For now, mock the revenue calculation based on orders.
-  const { data: recentOrders } = await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(5);
-  
-  const totalRevenue = recentOrders?.reduce((acc: number, curr: any) => acc + (curr.total_amount || 0), 0) || 0;
+  try {
+    const { count } = await supabase
+      .from('products')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true);
+    activeProducts = count || 0;
+  } catch {}
+
+  try {
+    const { count } = await supabase
+      .from('orders')
+      .select('*', { count: 'exact', head: true });
+    totalOrders = count || 0;
+  } catch {}
+
+  try {
+    const { data: orders } = await supabase
+      .from('orders')
+      .select('total')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    totalRevenue = orders?.reduce((acc: number, curr: any) => acc + (curr.total || 0), 0) || 0;
+  } catch {}
+
+  try {
+    const { count } = await supabase
+      .from('product_inventory')
+      .select('*', { count: 'exact', head: true })
+      .lt('quantity', 10);
+    lowStockCount = count || 0;
+  } catch {}
 
   return (
     <div className="space-y-8">
@@ -46,7 +71,7 @@ export default async function AdminDashboard() {
             </div>
           </div>
           <p className="text-kaseda-silver text-sm font-medium tracking-wide uppercase mb-1">Total Orders</p>
-          <h3 className="font-[var(--font-outfit)] text-2xl text-kaseda-white">{totalOrders || 0}</h3>
+          <h3 className="font-[var(--font-outfit)] text-2xl text-kaseda-white">{totalOrders}</h3>
         </div>
 
         <div className="glass-panel p-6 rounded-sm border border-white/5">
@@ -56,33 +81,38 @@ export default async function AdminDashboard() {
             </div>
           </div>
           <p className="text-kaseda-silver text-sm font-medium tracking-wide uppercase mb-1">Active Products</p>
-          <h3 className="font-[var(--font-outfit)] text-2xl text-kaseda-white">{activeProducts || 0}</h3>
+          <h3 className="font-[var(--font-outfit)] text-2xl text-kaseda-white">{activeProducts}</h3>
         </div>
 
         <div className="glass-panel p-6 rounded-sm border border-white/5">
           <div className="flex justify-between items-start mb-4">
-            <div className="p-2 bg-white/5 text-kaseda-white rounded-sm">
-              <Users size={20} />
+            <div className="p-2 bg-orange-500/10 text-orange-500 rounded-sm">
+              <AlertTriangle size={20} />
             </div>
           </div>
-          <p className="text-kaseda-silver text-sm font-medium tracking-wide uppercase mb-1">Total Customers</p>
-          <h3 className="font-[var(--font-outfit)] text-2xl text-kaseda-white">{totalCustomers || 0}</h3>
+          <p className="text-kaseda-silver text-sm font-medium tracking-wide uppercase mb-1">Low Stock Alerts</p>
+          <h3 className="font-[var(--font-outfit)] text-2xl text-kaseda-white">{lowStockCount}</h3>
         </div>
       </div>
 
-      {/* Recent Orders */}
+      {/* Quick Actions */}
       <div className="glass-panel rounded-sm border border-white/5 overflow-hidden">
-        <div className="p-6 border-b border-white/5 flex justify-between items-center">
-          <h3 className="font-medium tracking-wide uppercase text-sm text-kaseda-white">Recent Orders</h3>
+        <div className="p-6 border-b border-white/5">
+          <h3 className="font-medium tracking-wide uppercase text-sm text-kaseda-white">Quick Actions</h3>
         </div>
-        <div className="p-12 text-center text-kaseda-silver text-sm">
-          {recentOrders && recentOrders.length > 0 ? (
-            <table className="w-full text-left border-collapse">
-              {/* Table logic would go here, currently empty state handles it if no orders */}
-            </table>
-          ) : (
-            "No recent orders to display."
-          )}
+        <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <a href="/admin/products/new" className="p-4 border border-white/10 hover:border-kaseda-accent/40 hover:bg-kaseda-accent/5 rounded-sm transition-colors text-center">
+            <p className="text-kaseda-white text-sm tracking-wide">Add New Product</p>
+            <p className="text-kaseda-silver text-xs mt-1">Create a new catalog item</p>
+          </a>
+          <a href="/admin/collections" className="p-4 border border-white/10 hover:border-kaseda-accent/40 hover:bg-kaseda-accent/5 rounded-sm transition-colors text-center">
+            <p className="text-kaseda-white text-sm tracking-wide">Manage Collections</p>
+            <p className="text-kaseda-silver text-xs mt-1">Organize your categories</p>
+          </a>
+          <a href="/admin/homepage" className="p-4 border border-white/10 hover:border-kaseda-accent/40 hover:bg-kaseda-accent/5 rounded-sm transition-colors text-center">
+            <p className="text-kaseda-white text-sm tracking-wide">Edit Homepage</p>
+            <p className="text-kaseda-silver text-xs mt-1">Update hero content</p>
+          </a>
         </div>
       </div>
     </div>

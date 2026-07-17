@@ -16,11 +16,11 @@ export default async function Home() {
       {/* Landing Hero (Placeholder for Cinematic Video) */}
       <section className="relative w-full h-screen flex flex-col items-center justify-center overflow-hidden">
         {heroVideo ? (
-          <video 
-            autoPlay 
-            muted 
-            loop 
-            playsInline 
+          <video
+            autoPlay
+            muted
+            loop
+            playsInline
             className="absolute inset-0 w-full h-full object-cover z-0"
           >
             <source src={heroVideo} type="video/mp4" />
@@ -31,7 +31,7 @@ export default async function Home() {
             <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
           </div>
         )}
-        
+
         {/* Gradient Overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/90 z-0 pointer-events-none" />
 
@@ -65,12 +65,7 @@ export default async function Home() {
       {/* Category Explorer */}
       <CategoryExplorer initialCategories={categories} />
 
-      <style jsx global>{`
-        .border-text {
-          -webkit-text-stroke: 1px rgba(255, 255, 255, 0.4);
-          color: transparent;
-        }
-      `}</style>
+
     </div>
   );
 }
