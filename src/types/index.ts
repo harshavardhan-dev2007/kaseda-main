@@ -112,9 +112,9 @@ export interface Order {
   shipping_address: Address;
   payment_id: string | null;
   payment_method: string | null;
-  razorpay_order_id: string | null;
-  razorpay_payment_id: string | null;
-  razorpay_signature: string | null;
+  cashfree_order_id: string | null;
+  cashfree_session_id: string | null;
+  cashfree_payment_id: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;

@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ChevronRight } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { formatPrice } from '@/lib/utils';
-import Script from 'next/script';
+import { load } from '@cashfreepayments/cashfree-js';
 
 const checkoutSchema = z.object({
   fullName: z.string().min(2, 'Name is required'),
@@ -35,7 +35,23 @@ export default function CheckoutForm() {
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    
+    // Handle Cashfree redirects
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('status');
+    const errorMsg = params.get('error');
+    
+    if (status === 'success') {
+      clearCart();
+      alert('Payment Successful! Thank you for your order.');
+      // In a real app, you'd redirect to a dedicated success page
+      window.location.href = '/';
+    } else if (status === 'failed') {
+      alert('Payment failed. Please try again.');
+    } else if (errorMsg) {
+      alert('An error occurred during verification: ' + errorMsg);
+    }
+  }, [clearCart]);
 
   const {
     register,
@@ -79,71 +95,40 @@ export default function CheckoutForm() {
     setIsProcessing(true);
 
     try {
-      // 1. Create order on backend (which communicates with Razorpay)
-      const res = await fetch('/api/create-order', {
+      // 1. Create order on backend (which communicates with Cashfree)
+      const res = await fetch('/api/cashfree/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: total }),
+        body: JSON.stringify({ 
+          amount: total,
+          customerName: data.fullName,
+          customerPhone: data.phone,
+          customerEmail: data.email
+        }),
       });
       
-      const { orderId } = await res.json();
+      const { payment_session_id } = await res.json();
 
-      if (!orderId) {
-        throw new Error('Failed to create order');
+      if (!payment_session_id) {
+        throw new Error('Failed to create payment session');
       }
 
-      // 2. Open Razorpay Checkout
-      const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-        amount: total * 100, // Amount in paise
-        currency: 'INR',
-        name: 'KASEDA',
-        description: 'Premium Streetwear',
-        order_id: orderId,
-        handler: async function (response: any) {
-          // 3. Verify Payment
-          const verifyRes = await fetch('/api/verify-payment', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            }),
-          });
-          
-          const verifyData = await verifyRes.json();
-          
-          if (verifyData.success) {
-            clearCart();
-            alert('Payment Successful! Thank you for your order.');
-            // In real app, redirect to success page
-            window.location.href = '/';
-          } else {
-            alert('Payment verification failed.');
-          }
-        },
-        prefill: {
-          name: data.fullName,
-          email: data.email,
-          contact: data.phone,
-        },
-        theme: {
-          color: '#111111',
-        },
-      };
-
-      const rzp = new (window as any).Razorpay(options);
-      
-      rzp.on('payment.failed', function (response: any) {
-        alert(response.error.description);
+      // 2. Load Cashfree SDK
+      const cashfree = await load({
+        mode: process.env.NEXT_PUBLIC_CASHFREE_ENVIRONMENT === 'PRODUCTION' ? 'production' : 'sandbox',
       });
+
+      // 3. Initiate Checkout
+      const checkoutOptions = {
+        paymentSessionId: payment_session_id,
+        redirectTarget: "_self", // Redirects in the same window
+      };
       
-      rzp.open();
+      cashfree.checkout(checkoutOptions);
+
     } catch (error) {
       console.error('Payment Error:', error);
       alert('An error occurred during checkout. Please try again.');
-    } finally {
       setIsProcessing(false);
     }
   };
@@ -163,8 +148,6 @@ export default function CheckoutForm() {
 
   return (
     <>
-      <Script src="https://checkout.razorpay.com/v1/checkout.js" />
-      
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-24">
         
         {/* Left: Checkout Flow */}
@@ -394,7 +377,7 @@ export default function CheckoutForm() {
                       <Check size={16} />
                     </div>
                     <div>
-                      <p className="text-kaseda-white text-sm tracking-wide">Secure Payment by Razorpay</p>
+                      <p className="text-kaseda-white text-sm tracking-wide">Secure Payment by Cashfree</p>
                       <p className="text-kaseda-silver text-xs mt-1">UPI, Cards, NetBanking supported</p>
                     </div>
                   </div>
