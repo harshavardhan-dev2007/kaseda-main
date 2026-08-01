@@ -74,8 +74,7 @@ export interface ProductInventory {
   product_id: string;
   color_id: string | null;
   size: 'S' | 'M' | 'L' | 'XL';
-  sku: string | null;
-  quantity: number;
+  stock: number;
 }
 
 export interface Customer {

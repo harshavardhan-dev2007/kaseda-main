@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Check, ArrowRight, Package } from 'lucide-react';
+import { Check, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useCartStore } from '@/store/cartStore';
 import { formatPrice } from '@/lib/utils';
@@ -10,20 +10,32 @@ import Image from 'next/image';
 
 interface SuccessClientProps {
   orderId: string;
-  order: any;
+  order: {
+    order_number: string;
+    status: string;
+    subtotal: number;
+    shipping_cost: number;
+    total: number;
+    order_items: Array<{
+      id: string;
+      color: string;
+      size: string;
+      quantity: number;
+      price: number;
+      product: {
+        name: string;
+        images: Array<{ type: string; url: string }>;
+      };
+    }>;
+  } | null;
 }
 
 export default function SuccessClient({ orderId, order }: SuccessClientProps) {
   const clearCart = useCartStore((state) => state.clearCart);
-  const [mounted, setMounted] = useState(false);
-
   useEffect(() => {
-    setMounted(true);
     // Clear cart immediately upon landing on the success page
     clearCart();
   }, [clearCart]);
-
-  if (!mounted) return null;
 
   return (
     <motion.div
@@ -40,32 +52,30 @@ export default function SuccessClient({ orderId, order }: SuccessClientProps) {
           Order Confirmed
         </h1>
         <p className="text-kaseda-silver max-w-lg mx-auto">
-          Thank you for your purchase. We've received your order and will notify you when it ships.
+          Thank you for your purchase. We&apos;ve received your order and will notify you when it ships.
         </p>
       </div>
 
       <div className="glass-panel p-8 md:p-12 border border-white/10">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-white/10">
-          <div>
-            <p className="text-kaseda-silver text-sm uppercase tracking-widest mb-1">Order Number</p>
-            <p className="text-xl font-medium tracking-wide">{order?.order_number || orderId}</p>
-          </div>
-          <div className="flex items-center gap-2 text-kaseda-accent bg-kaseda-accent/5 px-4 py-2 rounded-sm border border-kaseda-accent/10">
-            <Package size={16} />
-            <span className="text-sm uppercase tracking-widest font-medium">
-              {order?.status || 'Processing'}
-            </span>
-          </div>
-        </div>
-
         {order && (
           <div className="mt-8 space-y-6">
+            <div className="flex justify-between items-end border-b border-white/10 pb-6 mb-6">
+              <div>
+                <p className="text-kaseda-silver text-sm mb-1">Order number</p>
+                <p className="text-kaseda-white font-mono">{order?.order_number || orderId}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-kaseda-silver text-sm mb-1">Status</p>
+                <p className="text-green-400 capitalize">{order?.status || 'Processing'}</p>
+              </div>
+            </div>
+
             <h2 className="text-sm uppercase tracking-widest text-kaseda-silver">Order Details</h2>
             
             <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2">
-              {order.order_items?.map((item: any) => {
+              {order?.order_items?.map((item) => {
                 // Find main image from nested product relation
-                const imageUrl = item.product?.images?.find((img: any) => img.type === 'main')?.url 
+                const imageUrl = item.product?.images?.find((img) => img.type === 'main')?.url 
                   || item.product?.images?.[0]?.url 
                   || '/images/placeholder.jpg';
 

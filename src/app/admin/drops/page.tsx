@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
-import { createDrop, deleteDrop } from '@/app/actions/admin';
-import { Trash2, Plus } from 'lucide-react';
+import DropForm from '@/components/admin/DropForm';
+import DeleteDropButton from '@/components/admin/DeleteDropButton';
+import { Plus } from 'lucide-react';
 
 export default async function DropsPage() {
   const supabase = await createClient();
@@ -40,14 +41,7 @@ export default async function DropsPage() {
                     </span>
                   </td>
                   <td className="p-4 text-right">
-                    <form action={async () => {
-                      'use server';
-                      await deleteDrop(drop.id);
-                    }}>
-                      <button type="submit" className="text-kaseda-error hover:text-red-400 transition-colors p-2">
-                        <Trash2 size={16} />
-                      </button>
-                    </form>
+                    <DeleteDropButton id={drop.id} />
                   </td>
                 </tr>
               ))}
@@ -65,27 +59,7 @@ export default async function DropsPage() {
             <h3 className="font-medium tracking-wide uppercase text-sm text-kaseda-white mb-6 flex items-center gap-2">
               <Plus size={16} /> Create Drop
             </h3>
-            <form action={createDrop} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-medium tracking-[0.2em] uppercase text-kaseda-mist mb-2">Name</label>
-                <input required name="name" type="text" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors" placeholder="e.g. Drop 001 - Origin" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium tracking-[0.2em] uppercase text-kaseda-mist mb-2">Slug</label>
-                <input required name="slug" type="text" className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors" placeholder="e.g. drop-001" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium tracking-[0.2em] uppercase text-kaseda-mist mb-2">Description</label>
-                <textarea name="description" rows={3} className="w-full bg-black/40 border border-white/10 rounded-sm px-4 py-2.5 text-sm text-kaseda-white focus:border-kaseda-accent focus:outline-none transition-colors" placeholder="About this drop..."></textarea>
-              </div>
-              <div className="flex items-center gap-2 pt-2">
-                <input name="is_active" type="checkbox" defaultChecked className="w-4 h-4 text-kaseda-accent bg-transparent border-white/20 focus:ring-kaseda-accent" />
-                <span className="text-sm text-kaseda-white">Active (Visible in filters)</span>
-              </div>
-              <button type="submit" className="w-full bg-kaseda-white text-kaseda-black py-3 mt-4 text-xs font-medium tracking-widest uppercase hover:bg-kaseda-accent hover:text-white transition-colors rounded-sm">
-                Create Drop
-              </button>
-            </form>
+            <DropForm />
           </div>
         </div>
       </div>

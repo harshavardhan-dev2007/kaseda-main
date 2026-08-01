@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import { Cashfree, CFEnvironment } from 'cashfree-pg';
 
-const CF = Cashfree as any;
+type CashfreeType = {
+  XClientId: string;
+  XClientSecret: string;
+  XEnvironment: CFEnvironment;
+  PGOrderFetchPayments: (apiVersion: string, orderId: string) => Promise<{ data: { payment_status: string }[] }>;
+};
+
+const CF = Cashfree as unknown as CashfreeType;
 
 CF.XClientId = process.env.NEXT_PUBLIC_CASHFREE_APP_ID || '';
 CF.XClientSecret = process.env.CASHFREE_SECRET_KEY || '';
@@ -27,7 +34,7 @@ export async function GET(request: Request) {
     const payments = response.data;
     
     // Find a successful payment
-    const successfulPayment = payments?.find((p: any) => p.payment_status === 'SUCCESS');
+    const successfulPayment = payments?.find((p: { payment_status: string }) => p.payment_status === 'SUCCESS');
     
     if (successfulPayment) {
       // NOTE: Database updates are strictly handled by the Webhook endpoint for idempotency.
@@ -37,8 +44,8 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL(`/checkout?error=payment_failed&order_id=${order_id}`, request.url));
     }
 
-  } catch (error: any) {
-    console.error('Cashfree Verification Error:', error?.response?.data || error);
+  } catch (error) {
+    console.error('Cashfree Verification Error:', error);
     return NextResponse.redirect(new URL('/checkout?error=verification_failed', request.url));
   }
 }

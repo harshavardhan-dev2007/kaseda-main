@@ -2,7 +2,14 @@ import { NextResponse } from 'next/server';
 import { Cashfree, CFEnvironment } from 'cashfree-pg';
 import { createClient } from '@/lib/supabase/server';
 
-const CF = Cashfree as any;
+type CashfreeType = {
+  XClientId: string;
+  XClientSecret: string;
+  XEnvironment: CFEnvironment;
+  PGVerifyWebhookSignature: (signature: string, rawBody: string, timestamp: string) => void;
+};
+
+const CF = Cashfree as unknown as CashfreeType;
 
 CF.XClientId = process.env.NEXT_PUBLIC_CASHFREE_APP_ID || '';
 CF.XClientSecret = process.env.CASHFREE_SECRET_KEY || '';
@@ -22,8 +29,8 @@ export async function POST(request: Request) {
 
     try {
       CF.PGVerifyWebhookSignature(signature, rawBody, timestamp);
-    } catch (err: any) {
-      console.error('Webhook signature verification failed:', err.message);
+    } catch (err) {
+      console.error('Webhook signature verification failed:', err);
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
@@ -82,17 +89,17 @@ export async function POST(request: Request) {
           // Fetch current inventory for the specific size/product
           const { data: invData } = await supabase
             .from('product_inventory')
-            .select('id, quantity')
+            .select('id, stock')
             .eq('product_id', item.product_id)
             .eq('size', item.size)
             .limit(1)
             .single();
 
           if (invData) {
-            const newQuantity = Math.max(0, invData.quantity - item.quantity);
+            const newStock = Math.max(0, invData.stock - item.quantity);
             await supabase
               .from('product_inventory')
-              .update({ quantity: newQuantity })
+              .update({ stock: newStock })
               .eq('id', invData.id);
           }
         }
@@ -106,8 +113,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ status: 'OK' });
-  } catch (error: any) {
-    console.error('Webhook Error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  } catch (error) {
+    console.error('Webhook Processing Error:', error);
+    return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 });
   }
 }

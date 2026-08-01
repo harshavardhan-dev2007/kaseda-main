@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '@/store/cartStore';
 import { formatPrice, getBackgroundTint } from '@/lib/utils';
 import FloatingAnimation from '@/components/animations/FloatingAnimation';
-import type { Product, ProductColor, ProductImage } from '@/types';
+import type { Product, ProductColor } from '@/types';
 
 interface ProductDetailProps {
   product: Product;

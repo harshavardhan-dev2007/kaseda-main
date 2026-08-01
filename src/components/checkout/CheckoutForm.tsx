@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -31,28 +32,30 @@ export default function CheckoutForm() {
   const [currentStep, setCurrentStep] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
-  const { items, subtotal, clearCart } = useCartStore();
+  const { items, subtotal } = useCartStore();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    const timer = setTimeout(() => setMounted(true), 0);
     
     // Handle Cashfree redirects (error only, success redirects to /checkout/success)
     const params = new URLSearchParams(window.location.search);
     const errorMsg = params.get('error');
     
     if (errorMsg === 'payment_failed') {
-      setPaymentError('Your payment failed or was cancelled. Please try again.');
+      setTimeout(() => setPaymentError('Your payment failed or was cancelled. Please try again.'), 0);
     } else if (errorMsg) {
-      setPaymentError(`An error occurred: ${errorMsg}`);
+      setTimeout(() => setPaymentError(`An error occurred: ${errorMsg}`), 0);
     }
+
+    return () => clearTimeout(timer);
   }, []);
 
   const {
     register,
     handleSubmit,
-    watch,
     trigger,
+    control,
     formState: { errors },
   } = useForm<CheckoutFormData>({
     resolver: zodResolver(checkoutSchema),
@@ -61,7 +64,8 @@ export default function CheckoutForm() {
     },
   });
 
-  const deliveryMethod = watch('deliveryMethod');
+  const formData = useWatch({ control });
+  const deliveryMethod = formData.deliveryMethod || 'standard';
   const cartSubtotal = subtotal();
   const shippingCost = deliveryMethod === 'express' ? 500 : 0; // ₹500 for express, free for standard
   const total = cartSubtotal + shippingCost;
@@ -135,8 +139,7 @@ export default function CheckoutForm() {
       
       cashfree.checkout(checkoutOptions);
 
-    } catch (error) {
-      console.error('Payment Error:', error);
+    } catch {
       setPaymentError('An error occurred while connecting to the payment gateway. Please try again.');
       setIsProcessing(false);
     }
@@ -148,9 +151,9 @@ export default function CheckoutForm() {
     return (
       <div className="text-center py-20">
         <p className="text-kaseda-silver mb-6">Your cart is empty.</p>
-        <a href="/" className="text-kaseda-accent uppercase tracking-widest border-b border-kaseda-accent pb-1">
+        <Link href="/" className="text-kaseda-accent uppercase tracking-widest border-b border-kaseda-accent pb-1">
           Return to Shop
-        </a>
+        </Link>
       </div>
     );
   }
@@ -364,12 +367,12 @@ export default function CheckoutForm() {
                   <div className="glass-panel p-6 border border-white/10 space-y-4">
                     <div className="flex justify-between border-b border-white/10 pb-4">
                       <span className="text-kaseda-silver text-sm">Contact</span>
-                      <span className="text-kaseda-white text-sm">{watch('email')}</span>
+                      <span className="text-kaseda-white text-sm">{formData.email}</span>
                     </div>
                     <div className="flex justify-between border-b border-white/10 pb-4">
                       <span className="text-kaseda-silver text-sm">Ship to</span>
                       <span className="text-kaseda-white text-sm text-right max-w-[250px]">
-                        {watch('addressLine1')}, {watch('city')}, {watch('state')} {watch('pincode')}
+                        {formData.addressLine1}, {formData.city}, {formData.state} {formData.pincode}
                       </span>
                     </div>
                     <div className="flex justify-between">

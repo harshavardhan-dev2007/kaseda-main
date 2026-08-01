@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { ShoppingBag, Menu, X } from 'lucide-react';
@@ -22,6 +22,7 @@ export default function Navbar() {
 
   const navLinks = [
     { href: '/#collections', label: 'Collections' },
+    { href: '/#categories', label: 'Categories' },
     { href: '/about', label: 'About' },
   ];
 

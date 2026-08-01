@@ -18,6 +18,23 @@ export async function getCategories() {
   return data as Category[];
 }
 
+export async function getCollections() {
+  const supabase = await createClient();
+  
+  const { data, error } = await supabase
+    .from('collections')
+    .select('*')
+    .eq('is_visible', true)
+    .order('display_order', { ascending: true });
+
+  if (error) {
+    console.error('Error fetching collections:', error);
+    return [];
+  }
+
+  return data;
+}
+
 export async function getProductsByCategory(slug: string) {
   const supabase = await createClient();
 
@@ -26,12 +43,9 @@ export async function getProductsByCategory(slug: string) {
     .from('categories')
     .select('id')
     .eq('slug', slug)
-    .single();
+    .maybeSingle();
 
-  if (categoryError || !categoryData) {
-    console.error('Error fetching category by slug:', categoryError);
-    return [];
-  }
+  if (categoryError || !categoryData) return [];
 
   // Fetch products for this category, including their main images and colors
   const { data: productsData, error: productsError } = await supabase
@@ -45,11 +59,33 @@ export async function getProductsByCategory(slug: string) {
     .eq('is_active', true)
     .order('created_at', { ascending: false });
 
-  if (productsError) {
-    console.error('Error fetching products by category:', productsError);
-    return [];
-  }
+  if (productsError) return [];
+  return productsData as Product[];
+}
 
+export async function getProductsByCollection(slug: string) {
+  const supabase = await createClient();
+
+  const { data: collectionData, error: collectionError } = await supabase
+    .from('collections')
+    .select('id')
+    .eq('slug', slug)
+    .maybeSingle();
+
+  if (collectionError || !collectionData) return [];
+
+  const { data: productsData, error: productsError } = await supabase
+    .from('products')
+    .select(`
+      *,
+      images:product_images(*),
+      colors:product_colors(*)
+    `)
+    .eq('collection_id', collectionData.id)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
+
+  if (productsError) return [];
   return productsData as Product[];
 }
 
@@ -66,10 +102,14 @@ export async function getProductBySlug(slug: string) {
     `)
     .eq('slug', slug)
     .eq('is_active', true)
-    .single();
+    .maybeSingle();
 
   if (error) {
     console.error('Error fetching product by slug:', error);
+    return null;
+  }
+
+  if (!data) {
     return null;
   }
 
@@ -89,7 +129,7 @@ export async function getHomepageSettings() {
   }
 
   // Convert array to a key-value object
-  const settings: Record<string, any> = {};
+  const settings: Record<string, unknown> = {};
   data.forEach((item) => {
     settings[item.key] = item.value;
   });

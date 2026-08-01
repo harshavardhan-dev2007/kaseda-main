@@ -2,7 +2,14 @@ import { NextResponse } from 'next/server';
 import { Cashfree, CFEnvironment } from 'cashfree-pg';
 import { createClient } from '@/lib/supabase/server';
 
-const CF = Cashfree as any;
+// Cashfree SDK expects a global singleton config which doesn't play nicely with Next.js Edge/Server runtime types
+type CashfreeType = {
+  XClientId: string;
+  XClientSecret: string;
+  XEnvironment: CFEnvironment;
+  PGCreateOrder: (apiVersion: string, request: unknown) => Promise<{ data: { payment_session_id: string } }>;
+};
+const CF = Cashfree as unknown as CashfreeType;
 
 // Configure Cashfree
 CF.XClientId = process.env.NEXT_PUBLIC_CASHFREE_APP_ID || '';
@@ -73,7 +80,7 @@ export async function POST(request: Request) {
     }
 
     // 4. Create Order Items
-    const orderItemsToInsert = items.map((item: any) => ({
+    const orderItemsToInsert = items.map((item: { product: { id: string; price: number }; color: { name: string }; size: string; quantity: number }) => ({
       order_id: order.id,
       product_id: item.product.id,
       color: item.color.name,
@@ -134,10 +141,10 @@ export async function POST(request: Request) {
       payment_session_id: response.data.payment_session_id,
       order_id: order.id
     });
-  } catch (error: any) {
-    console.error('Cashfree Create Order Error:', error?.response?.data || error);
+  } catch (error) {
+    console.error('Checkout error:', error);
     return NextResponse.json(
-      { error: 'Failed to create Cashfree order', details: error?.response?.data },
+      { error: error instanceof Error ? error.message : 'Internal Server Error' },
       { status: 500 }
     );
   }

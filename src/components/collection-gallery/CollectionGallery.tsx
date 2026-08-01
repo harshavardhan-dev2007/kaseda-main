@@ -29,9 +29,10 @@ export default function CollectionGallery({ products }: CollectionGalleryProps) 
     const slides = gsap.utils.toArray('.product-slide');
     
     // Create ScrollTrigger for each slide to track active state
-    slides.forEach((slide: any, i) => {
+    slides.forEach((slide: unknown, i) => {
+      const el = slide as HTMLElement;
       ScrollTrigger.create({
-        trigger: slide,
+        trigger: el,
         start: 'top center',
         end: 'bottom center',
         onToggle: (self) => {
@@ -60,8 +61,6 @@ export default function CollectionGallery({ products }: CollectionGalleryProps) 
       <div className="relative z-10">
         {products.map((product, index) => {
           const isActive = index === activeIndex;
-          const isPrev = index === activeIndex - 1;
-          const isNext = index === activeIndex + 1;
           
           // Image URL handling (safe access)
           const imageUrl = product.images?.[0]?.url || 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=1480&auto=format&fit=crop';

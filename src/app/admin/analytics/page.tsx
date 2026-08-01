@@ -18,8 +18,8 @@ export default async function AnalyticsPage() {
   } catch {}
   
   try {
-    const { data } = await supabase.from('product_inventory').select('quantity');
-    inventoryTotal = data?.reduce((acc: number, r: any) => acc + (r.quantity || 0), 0) || 0;
+    const { data } = await supabase.from('product_inventory').select('stock');
+    inventoryTotal = data?.reduce((acc: number, r: { stock: number }) => acc + (r.stock || 0), 0) || 0;
   } catch {}
 
   return (

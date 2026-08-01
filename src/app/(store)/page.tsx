@@ -7,9 +7,9 @@ export default async function Home() {
   const categories = await getCategories();
   const settings = await getHomepageSettings();
 
-  const heroTitle = settings?.hero_title || 'From Kalam \nTo Kapada';
-  const heroSubtitle = settings?.hero_subtitle || 'Premium streetwear crafted with intention.';
-  const heroVideo = settings?.hero_video_url;
+  const heroTitle = (settings?.hero_title as string) || 'From Kalam \nTo Kapada';
+  const heroSubtitle = (settings?.hero_subtitle as string) || 'Premium streetwear crafted with intention.';
+  const heroVideo = settings?.hero_video_url as string | undefined;
 
   return (
     <div className="bg-kaseda-black">
